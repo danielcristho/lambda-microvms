@@ -1,6 +1,6 @@
 # Exploing MicroVMs on AWS Lambda
 
-Have ever heard about MicroVM or the popular runtime like [Firecracker](https://firecracker-microvm.github.io)?
+Have you ever heard of MicroVMs or technologies like [Firecracker](https://firecracker-microvm.github.io)?
 
 MicroVM (micro virtual machine) is a lightweight VM that boots in milliseconds, uses little memory, and runs its own guest kernel. One popular MicroVM implementation is Firecracker, an open-source VMM developed by [AWS](https://aws.amazon.com/blogs/aws/firecracker-lightweight-virtualization-for-serverless-computing/
 ) to create and manage lightweight microVMs.
