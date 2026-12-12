@@ -1,0 +1,74 @@
+# Lambda microvms just recipes
+
+export CGO_ENABLED := "0"
+export AWS_PAGER := ""
+
+# Show the available recipes
+default:
+    @just --list
+
+# Build the Function binary and the MicroVM source that CDK uploads
+build:
+    GOOS=linux GOARCH=arm64 go build -tags lambda.norpc -ldflags="-s -w" -o build/function/bootstrap ./cmd/function
+    # MicroVM: only the source, the Dockerfile compiles it in AWS
+    rm -rf build/microvm && mkdir -p build/microvm/cmd
+    cp -r go.mod go.sum workload cmd/microvm/Dockerfile build/microvm/
+    cp -r cmd/microvm build/microvm/cmd/
+
+test:
+    go test ./workload ./cmd/...
+
+# Smoke test
+smoke:
+    go run ./cmd/bench -launches 2 -requests 10 -reps 1 -gaps 1m
+
+# Full benchmark, about 2 hours
+bench *args:
+    go run ./cmd/bench {{args}}
+
+# Start the benchmark on EC2
+remote *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    GOOS=linux GOARCH=arm64 go build -ldflags="-s -w" -o build/bench ./cmd/bench
+    bucket=$(jq -er '.[].BucketName' outputs.json)
+    aws s3 cp build/bench "s3://$bucket/runner/bench"
+    aws s3 cp outputs.json "s3://$bucket/runner/outputs.json"
+    # executionTimeout: SSM kills commands after 1 hour by default
+    params=$(jq -nc --arg cmd "set -e; mkdir -p /opt/bench; cd /opt/bench; aws s3 cp --recursive s3://$bucket/runner . --quiet; chmod +x bench; ./bench {{args}} 2>&1" \
+        '{commands: [$cmd], executionTimeout: ["14400"]}')
+    aws ssm send-command --region us-east-1 --document-name AWS-RunShellScript \
+        --instance-ids "$(jq -er '.[].RunnerId' outputs.json)" --parameters "$params" \
+        --query 'Command.[CommandId,Status]' --output text
+
+# Show the status and output of the last EC2 run
+remote-status:
+    @aws ssm list-command-invocations --region us-east-1 --details --max-items 1 \
+        --instance-id "$(jq -er '.[].RunnerId' outputs.json)" \
+        --query 'CommandInvocations[0].[Status,CommandPlugins[0].Output]' --output text
+
+# Download results from S3
+fetch:
+    aws s3 sync "s3://$(jq -er '.[].BucketName' outputs.json)/results" results
+
+# Draw charts from the newest results
+plot *args:
+    uv run --with matplotlib plot.py {{args}}
+
+synth: build
+    cdk synth --quiet
+
+diff: build
+    cdk diff
+
+deploy: test build
+    cdk deploy --outputs-file outputs.json
+    just seed
+
+# Load the AWS sample products into the ProductCatalog table
+seed:
+    aws dynamodb batch-write-item --region us-east-1 --request-items \
+        "$(jq --arg t "$(jq -er '.[].ProductTable' outputs.json)" '{($t): .ProductCatalog}' data/ProductCatalog.json)"
+
+destroy: build
+    cdk destroy
