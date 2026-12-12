@@ -1,0 +1,24 @@
+name: microvm-ci
+
+on: workflow_dispatch
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [microvm, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        working-directory: functions-microvms-benchmarking
+    steps:
+      - uses: actions/checkout@v4
+      - if: matrix.runner != 'microvm'
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: functions-microvms-benchmarking/go.mod
+          cache-dependency-path: functions-microvms-benchmarking/go.sum
+      - run: go vet ./workload ./cmd/...
+      - run: go test -count=1 ./workload ./cmd/...
+      - run: go build ./cmd/...
