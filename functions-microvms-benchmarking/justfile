@@ -10,7 +10,6 @@ default:
 # Build the Function binary and the MicroVM source that CDK uploads
 build:
     GOOS=linux GOARCH=arm64 go build -tags lambda.norpc -ldflags="-s -w" -o build/function/bootstrap ./cmd/function
-    # MicroVM: only the source, the Dockerfile compiles it in AWS
     rm -rf build/microvm && mkdir -p build/microvm/cmd
     cp -r go.mod go.sum workload cmd/microvm/Dockerfile build/microvm/
     cp -r cmd/microvm build/microvm/cmd/
@@ -34,7 +33,6 @@ remote *args:
     bucket=$(jq -er '.[].BucketName' outputs.json)
     aws s3 cp build/bench "s3://$bucket/runner/bench"
     aws s3 cp outputs.json "s3://$bucket/runner/outputs.json"
-    # executionTimeout: SSM kills commands after 1 hour by default
     params=$(jq -nc --arg cmd "set -e; mkdir -p /opt/bench; cd /opt/bench; aws s3 cp --recursive s3://$bucket/runner . --quiet; chmod +x bench; ./bench {{args}} 2>&1" \
         '{commands: [$cmd], executionTimeout: ["14400"]}')
     aws ssm send-command --region us-east-1 --document-name AWS-RunShellScript \

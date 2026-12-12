@@ -15,8 +15,6 @@ import (
 const hookPath = "POST /aws/lambda-microvms/runtime/v1/"
 
 func main() {
-	// Runs at image build, before the snapshot. That is fine: credentials
-	// are only fetched from the execution role on the first DynamoDB call.
 	cfg, err := config.LoadDefaultConfig(context.Background(), config.WithDefaultRegion("us-east-1"))
 	if err != nil {
 		log.Fatal(err)
