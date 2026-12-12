@@ -1,0 +1,59 @@
+# GitHub Actions runners on Lambda MicroVMs
+
+export CGO_ENABLED := "0"
+export AWS_PAGER := ""
+
+warm := "../functions-microvms-benchmarking"
+
+default:
+    @just --list
+
+# Build the webhook binary and the runner image source that CDK uploads
+build:
+    GOOS=linux GOARCH=arm64 go build -tags lambda.norpc -ldflags="-s -w" -o build/webhook/bootstrap ./cmd/webhook
+    rm -rf build/runner && mkdir -p build/runner/cmd build/runner/warm
+    cp go.mod go.sum cmd/agent/Dockerfile build/runner/
+    cp -r cmd/agent build/runner/cmd/
+    cp -r {{warm}}/go.mod {{warm}}/go.sum {{warm}}/workload {{warm}}/cmd build/runner/warm/
+    curl -fsSL https://api.github.com/repos/actions/runner/releases/latest | jq -er '.tag_name | ltrimstr("v")' > build/runner/runner-version
+    @echo "runner $(cat build/runner/runner-version)"
+
+test:
+    go vet ./...
+    go test ./cmd/...
+
+synth: build
+    cdk synth --quiet
+
+diff: build
+    cdk diff
+
+deploy: test build
+    cdk deploy --outputs-file outputs.json
+    @echo "Next: just secret, then add the webhook (just webhook-info)"
+
+# Store the GitHub token (fine-grained PAT, repo Administration: read & write)
+secret:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    arn=$(jq -er '.[].SecretArn' outputs.json)
+    read -rsp "GitHub token: " token; echo
+    current=$(aws secretsmanager get-secret-value --region us-east-1 --secret-id "$arn" --query SecretString --output text)
+    aws secretsmanager put-secret-value --region us-east-1 --secret-id "$arn" \
+        --secret-string "$(jq -c --arg t "$token" '.token = $t' <<<"$current")" --query VersionId --output text
+
+# Print what to paste into GitHub > Settings > Webhooks
+webhook-info:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "Payload URL:  $(jq -er '.[].WebhookUrl' outputs.json)"
+    echo "Content type: application/json"
+    echo "Secret:       $(aws secretsmanager get-secret-value --region us-east-1 --secret-id "$(jq -er '.[].SecretArn' outputs.json)" --query SecretString --output text | jq -r .webhookSecret)"
+    echo "Events:       Workflow jobs only"
+
+# Tail the runner logs
+logs:
+    aws logs tail --region us-east-1 --follow "$(jq -er '.[].LogGroup' outputs.json)"
+
+destroy: build
+    cdk destroy
