@@ -17,14 +17,13 @@ import (
 const (
 	region    = "us-east-1"
 	imageName = "github-runner-microvms"
-	// 4 GB = 2 vCPU baseline. ponytail: one size, compare more sizes later.
 	memoryMiB = 4096
 )
 
 func NewGithubRunnerMicrovmsStack(scope constructs.Construct, id string, props *awscdk.StackProps) awscdk.Stack {
 	stack := awscdk.NewStack(scope, &id, props)
 
-	// The deploy generates webhookSecret; `just secret` adds the GitHub token.
+	// The deploy generates webhookSecret
 	secret := awssecretsmanager.NewSecret(stack, jsii.String("GithubSecret"), &awssecretsmanager.SecretProps{
 		GenerateSecretString: &awssecretsmanager.SecretStringGenerator{
 			SecretStringTemplate: jsii.String(`{"token":""}`),
@@ -82,11 +81,10 @@ func NewGithubRunnerMicrovmsStack(scope constructs.Construct, id string, props *
 		AdditionalOsCapabilities: &[]*string{},
 		EnvironmentVariables:     &[]any{},
 	})
-	// Same workaround as Post 1: CloudFormation wants these present, even when empty.
+
 	image.AddPropertyOverride(jsii.String("AdditionalOsCapabilities"), &[]any{})
 	image.AddPropertyOverride(jsii.String("EnvironmentVariables"), &[]any{})
 
-	// The runner terminates its own MicroVM after the job finishes.
 	executionRole.AddToPolicy(awsiam.NewPolicyStatement(&awsiam.PolicyStatementProps{
 		Actions:   jsii.Strings("lambda:TerminateMicrovm"),
 		Resources: &[]*string{image.AttrImageArn()},
@@ -107,7 +105,7 @@ func NewGithubRunnerMicrovmsStack(scope constructs.Construct, id string, props *
 			"LOG_GROUP":          logGroup.LogGroupName(),
 		},
 	})
-	// Public URL; the handler rejects anything without a valid GitHub signature.
+
 	url := webhook.AddFunctionUrl(&awslambda.FunctionUrlOptions{AuthType: awslambda.FunctionUrlAuthType_NONE})
 	secret.GrantRead(webhook, nil)
 	executionRole.GrantPassRole(webhook.Role())

@@ -1,4 +1,4 @@
-# GitHub Actions runners on Lambda MicroVMs
+# MicroVMs CI Just Recipe
 
 export CGO_ENABLED := "0"
 export AWS_PAGER := ""
