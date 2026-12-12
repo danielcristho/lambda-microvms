@@ -19,10 +19,8 @@ import (
 const MaxIterations = 10_000_000
 
 type Request struct {
-	Iterations int `json:"iterations"`
-	// Table, when set, makes the request read a product from this
-	// ProductCatalog table (AWS sample data) and count the view.
-	Table string `json:"table,omitempty"`
+	Iterations int    `json:"iterations"`
+	Table      string `json:"table,omitempty"`
 }
 
 type Response struct {
@@ -40,7 +38,6 @@ type Instance struct {
 	db    *dynamodb.Client
 }
 
-// New returns an instance. db may be nil when no request uses a table.
 func New(db *dynamodb.Client) *Instance {
 	i := &Instance{db: db}
 	i.Reset()
@@ -102,7 +99,7 @@ func (i *Instance) viewProduct(ctx context.Context, table string, n int) error {
 		TableName:                 &table,
 		Key:                       key,
 		UpdateExpression:          aws.String("ADD #views :one"),
-		ExpressionAttributeNames:  map[string]string{"#views": "Views"}, // VIEWS is a reserved word
+		ExpressionAttributeNames:  map[string]string{"#views": "Views"},
 		ExpressionAttributeValues: map[string]types.AttributeValue{":one": &types.AttributeValueMemberN{Value: "1"}},
 	})
 	return err
