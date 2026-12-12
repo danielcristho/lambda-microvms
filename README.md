@@ -1,4 +1,4 @@
-# Exploing MicroVMs on AWS Lambda
+# Exploring MicroVMs on AWS Lambda
 
 Have you ever heard of MicroVMs or technologies like [Firecracker](https://firecracker-microvm.github.io)?
 
