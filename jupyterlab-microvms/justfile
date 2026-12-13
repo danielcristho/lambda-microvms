@@ -1,0 +1,40 @@
+# Lambda JupyterLab Just recipe.
+
+export AWS_PAGER := ""
+
+default:
+    @just --list
+
+synth:
+    cdk synth --quiet
+
+# Deploy the image
+deploy:
+    cdk deploy --outputs-file outputs.json
+
+# Run a new MicroVM and open JupyterLab on localhost:8888
+open *args:
+    go run ./cmd/open \
+        -image "$(jq -er '.[].ImageArn' outputs.json)" \
+        -role "$(jq -er '.[].ExecutionRoleArn' outputs.json)" \
+        -log-group "$(jq -er '.[].LogGroup' outputs.json)" {{args}}
+
+# Reconnect to a running or suspended MicroVM
+reopen id:
+    go run ./cmd/open -microvm {{id}}
+
+list:
+    aws lambda-microvms list-microvms --region us-east-1 --query 'microvms[].[microvmId,state]' --output text
+
+suspend id:
+    aws lambda-microvms suspend-microvm --region us-east-1 --microvm-identifier {{id}}
+
+terminate id:
+    aws lambda-microvms terminate-microvm --region us-east-1 --microvm-identifier {{id}}
+
+# Image build and MicroVM logs
+logs:
+    aws logs tail "$(jq -er '.[].LogGroup' outputs.json)" --region us-east-1 --follow
+
+destroy:
+    cdk destroy
