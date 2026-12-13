@@ -22,3 +22,5 @@ cdk.out
 build/
 outputs.json
 results/
+
+images/
