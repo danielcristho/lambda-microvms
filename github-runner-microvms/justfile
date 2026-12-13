@@ -1,4 +1,4 @@
-# MicroVMs CI Just Recipe
+# MicroVMs CI Just Recipe.
 
 export CGO_ENABLED := "0"
 export AWS_PAGER := ""
@@ -50,6 +50,14 @@ webhook-info:
     echo "Content type: application/json"
     echo "Secret:       $(aws secretsmanager get-secret-value --region us-east-1 --secret-id "$(jq -er '.[].SecretArn' outputs.json)" --query SecretString --output text | jq -r .webhookSecret)"
     echo "Events:       Workflow jobs only"
+
+# Give CodeBuild your GitHub token (same PAT)
+codebuild-auth:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    read -rsp "GitHub token: " token; echo
+    aws codebuild import-source-credentials --region us-east-1 --server-type GITHUB \
+        --auth-type PERSONAL_ACCESS_TOKEN --token "$token" --query arn --output text
 
 # Tail the runner logs
 logs:

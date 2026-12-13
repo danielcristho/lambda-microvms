@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"github.com/aws/aws-cdk-go/awscdk/v2"
+	"github.com/aws/aws-cdk-go/awscdk/v2/awscodebuild"
 	"github.com/aws/aws-cdk-go/awscdk/v2/awsiam"
 	"github.com/aws/aws-cdk-go/awscdk/v2/awslambda"
 	"github.com/aws/aws-cdk-go/awscdk/v2/awslogs"
@@ -17,7 +18,12 @@ import (
 const (
 	region    = "us-east-1"
 	imageName = "github-runner-microvms"
-	memoryMiB = 4096
+	// CodeBuild-hosted runner for comparison. Jobs pick it with
+	// runs-on: codebuild-<codebuildProject>-${{ github.run_id }}-${{ github.run_attempt }}
+	codebuildProject = "microvm-ci"
+	githubOwner      = "danielcristho"
+	githubRepo       = "lambda-microvms"
+	memoryMiB        = 4096
 )
 
 func NewGithubRunnerMicrovmsStack(scope constructs.Construct, id string, props *awscdk.StackProps) awscdk.Stack {
@@ -117,6 +123,26 @@ func NewGithubRunnerMicrovmsStack(scope constructs.Construct, id string, props *
 	}
 	allow(image.AttrImageArn(), "lambda:RunMicrovm")
 	allow(jsii.String("*"), "lambda:PassNetworkConnector")
+
+	// CodeBuild project to compare with the ephemeral MicroVM runner. It uses the same image and execution role, but is not ephemeral: it runs in a CodeBuild-hosted container that can be reused for multiple jobs.
+	awscodebuild.NewProject(stack, jsii.String("CodebuildRunner"), &awscodebuild.ProjectProps{
+		ProjectName: jsii.String(codebuildProject),
+		Source: awscodebuild.Source_GitHub(&awscodebuild.GitHubSourceProps{
+			Owner:   jsii.String(githubOwner),
+			Repo:    jsii.String(githubRepo),
+			Webhook: jsii.Bool(true),
+			WebhookFilters: &[]awscodebuild.FilterGroup{
+				awscodebuild.FilterGroup_InEventOf(awscodebuild.EventAction_WORKFLOW_JOB_QUEUED),
+			},
+		}),
+		Environment: &awscodebuild.BuildEnvironment{
+			BuildImage:  awscodebuild.LinuxArmBuildImage_AMAZON_LINUX_2023_STANDARD_3_0(),
+			ComputeType: awscodebuild.ComputeType_SMALL,
+		},
+		Logging: &awscodebuild.LoggingOptions{
+			CloudWatch: &awscodebuild.CloudWatchLoggingOptions{LogGroup: newLogGroup(stack, "CodebuildLogs", nil)},
+		},
+	})
 
 	for name, value := range map[string]*string{
 		"WebhookUrl": url.Url(),
