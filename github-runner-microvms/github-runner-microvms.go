@@ -84,7 +84,7 @@ func NewGithubRunnerMicrovmsStack(scope constructs.Construct, id string, props *
 				Ready:                    jsii.String("ENABLED"),
 				ReadyTimeoutInSeconds:    jsii.Number(60),
 				Validate:                 jsii.String("ENABLED"),
-				ValidateTimeoutInSeconds: jsii.Number(120),
+				ValidateTimeoutInSeconds: jsii.Number(600),
 			},
 			MicrovmHooks: &awslambda.CfnMicrovmImage_MicrovmHooksProperty{
 				Run:                 jsii.String("ENABLED"),

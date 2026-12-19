@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
@@ -30,7 +31,14 @@ func main() {
 	hooks := http.NewServeMux()
 	hooks.HandleFunc(hookPath+"ready", func(http.ResponseWriter, *http.Request) {})
 	hooks.HandleFunc(hookPath+"validate", func(w http.ResponseWriter, r *http.Request) {
-		for _, c := range [][]string{{runnerDir + "/bin/Runner.Listener", "--version"}, {"go", "version"}} {
+		start := time.Now()
+		defer func() { log.Printf("validate took %s", time.Since(start)) }()
+		for _, c := range [][]string{
+			{runnerDir + "/bin/Runner.Listener", "--version"},
+			{"go", "version"},
+			// Read go cache.
+			{"sh", "-c", "find /root/.cache/go-build /root/go/pkg/mod -type f -exec cat {} + > /dev/null"},
+		} {
 			if out, err := exec.CommandContext(r.Context(), c[0], c[1:]...).CombinedOutput(); err != nil {
 				log.Printf("validate %s: %v: %s", c[0], err, out)
 				w.WriteHeader(http.StatusInternalServerError)
