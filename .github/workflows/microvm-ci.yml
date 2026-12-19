@@ -22,6 +22,10 @@ jobs:
         with:
           go-version-file: functions-microvms-benchmarking/go.mod
           cache-dependency-path: functions-microvms-benchmarking/go.sum
+      - if: matrix.runner == 'microvm'
+        run: |
+          go env GOCACHE GOMODCACHE
+          time go build -x ./workload ./cmd/... 2>&1 | grep -c '/compile ' || true
       - run: go vet ./workload ./cmd/...
       - run: go test -count=1 ./workload ./cmd/...
       - run: go build ./cmd/...
