@@ -1,7 +1,10 @@
 # MicroVMs CI Just Recipe.
 
+set dotenv-load
+
 export CGO_ENABLED := "0"
 export AWS_PAGER := ""
+export AWS_REGION := env("AWS_REGION", "us-east-1")
 
 warm := "../functions-microvms-benchmarking"
 
@@ -38,8 +41,8 @@ secret:
     set -euo pipefail
     arn=$(jq -er '.[].SecretArn' outputs.json)
     read -rsp "GitHub token: " token; echo
-    current=$(aws secretsmanager get-secret-value --region us-east-1 --secret-id "$arn" --query SecretString --output text)
-    aws secretsmanager put-secret-value --region us-east-1 --secret-id "$arn" \
+    current=$(aws secretsmanager get-secret-value --secret-id "$arn" --query SecretString --output text)
+    aws secretsmanager put-secret-value --secret-id "$arn" \
         --secret-string "$(jq -c --arg t "$token" '.token = $t' <<<"$current")" --query VersionId --output text
 
 # Print what to paste into GitHub > Settings > Webhooks
@@ -48,7 +51,7 @@ webhook-info:
     set -euo pipefail
     echo "Payload URL:  $(jq -er '.[].WebhookUrl' outputs.json)"
     echo "Content type: application/json"
-    echo "Secret:       $(aws secretsmanager get-secret-value --region us-east-1 --secret-id "$(jq -er '.[].SecretArn' outputs.json)" --query SecretString --output text | jq -r .webhookSecret)"
+    echo "Secret:       $(aws secretsmanager get-secret-value --secret-id "$(jq -er '.[].SecretArn' outputs.json)" --query SecretString --output text | jq -r .webhookSecret)"
     echo "Events:       Workflow jobs only"
 
 # Give CodeBuild your GitHub token (same PAT)
@@ -56,12 +59,12 @@ codebuild-auth:
     #!/usr/bin/env bash
     set -euo pipefail
     read -rsp "GitHub token: " token; echo
-    aws codebuild import-source-credentials --region us-east-1 --server-type GITHUB \
+    aws codebuild import-source-credentials --server-type GITHUB \
         --auth-type PERSONAL_ACCESS_TOKEN --token "$token" --query arn --output text
 
 # Tail the runner logs
 logs:
-    aws logs tail --region us-east-1 --follow "$(jq -er '.[].LogGroup' outputs.json)"
+    aws logs tail --follow "$(jq -er '.[].LogGroup' outputs.json)"
 
 destroy: build
     cdk destroy

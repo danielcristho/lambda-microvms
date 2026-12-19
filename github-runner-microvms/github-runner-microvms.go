@@ -16,15 +16,24 @@ import (
 )
 
 const (
-	region    = "us-east-1"
-	imageName = "github-runner-microvms"
-	// CodeBuild-hosted runner for comparison. Jobs pick it with
-	// runs-on: codebuild-<codebuildProject>-${{ github.run_id }}-${{ github.run_attempt }}
+	imageName        = "github-runner-microvms"
 	codebuildProject = "microvm-ci"
-	githubOwner      = "danielcristho"
-	githubRepo       = "lambda-microvms"
 	memoryMiB        = 4096
 )
+
+// Load configuration from environment variables.
+var (
+	region      = getenv("AWS_REGION", "us-east-1")
+	githubOwner = getenv("GITHUB_OWNER", "danielcristho")
+	githubRepo  = getenv("GITHUB_REPO", "lambda-microvms")
+)
+
+func getenv(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
 
 func NewGithubRunnerMicrovmsStack(scope constructs.Construct, id string, props *awscdk.StackProps) awscdk.Stack {
 	stack := awscdk.NewStack(scope, &id, props)
@@ -142,7 +151,6 @@ func NewGithubRunnerMicrovmsStack(scope constructs.Construct, id string, props *
 			CloudWatch: &awscodebuild.CloudWatchLoggingOptions{LogGroup: newLogGroup(stack, "CodebuildLogs", nil)},
 		},
 	})
-	// ponytail: CDK 2.261 has no MicroVM compute enums yet, so set them on the L1 resource
 	cfn := cb.Node().DefaultChild().(awscodebuild.CfnProject)
 	cfn.AddPropertyOverride(jsii.String("Environment.Type"), "ARM_LAMBDA_MICROVM")
 	cfn.AddPropertyOverride(jsii.String("Environment.ComputeType"), "BUILD_MICROVM_BASE_2GB")

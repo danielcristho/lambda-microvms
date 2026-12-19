@@ -22,3 +22,8 @@ cdk.out
 build/
 outputs.json
 results/
+
+# Local
+images/
+# Local settings
+.env
