@@ -14,8 +14,10 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/lambdamicrovms"
+	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 )
 
 const (
@@ -56,15 +58,32 @@ func main() {
 	log.Fatal(http.ListenAndServe(":9000", hooks))
 }
 
-func job(id, jit string) {
-	cmd := exec.Command(runnerDir+"/run.sh", "--jitconfig", jit)
-	cmd.Dir, cmd.Stdout, cmd.Stderr = runnerDir, os.Stdout, os.Stderr
-	log.Printf("runner exited: %v", cmd.Run())
-
+// job reads the JIT config from secretsmanager, runs the GitHub runner, and terminates the MicroVM.
+func job(id, secretName string) {
 	ctx := context.Background()
 	cfg, err := config.LoadDefaultConfig(ctx, config.WithDefaultRegion("us-east-1"))
-	if err == nil {
-		_, err = lambdamicrovms.NewFromConfig(cfg).TerminateMicrovm(ctx, &lambdamicrovms.TerminateMicrovmInput{MicrovmIdentifier: &id})
+	if err != nil {
+		log.Printf("aws config: %v", err)
+		return
 	}
+	if jit, err := takeSecret(ctx, secretsmanager.NewFromConfig(cfg), secretName); err != nil {
+		log.Printf("jit config: %v", err)
+	} else {
+		cmd := exec.Command(runnerDir+"/run.sh", "--jitconfig", jit)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = runnerDir, os.Stdout, os.Stderr
+		log.Printf("runner exited: %v", cmd.Run())
+	}
+	_, err = lambdamicrovms.NewFromConfig(cfg).TerminateMicrovm(ctx, &lambdamicrovms.TerminateMicrovmInput{MicrovmIdentifier: &id})
 	log.Printf("terminate %s: %v", id, err)
+}
+
+func takeSecret(ctx context.Context, sm *secretsmanager.Client, name string) (string, error) {
+	out, err := sm.GetSecretValue(ctx, &secretsmanager.GetSecretValueInput{SecretId: &name})
+	if err != nil {
+		return "", err
+	}
+	if _, err := sm.DeleteSecret(ctx, &secretsmanager.DeleteSecretInput{SecretId: &name, ForceDeleteWithoutRecovery: aws.Bool(true)}); err != nil {
+		log.Printf("delete %s: %v", name, err)
+	}
+	return aws.ToString(out.SecretString), nil
 }

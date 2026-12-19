@@ -18,6 +18,7 @@ import (
 const (
 	imageName        = "github-runner-microvms"
 	codebuildProject = "microvm-ci"
+	jitPrefix        = "github-runner-jit/"
 	memoryMiB        = 4096
 )
 
@@ -100,6 +101,14 @@ func NewGithubRunnerMicrovmsStack(scope constructs.Construct, id string, props *
 	image.AddPropertyOverride(jsii.String("AdditionalOsCapabilities"), &[]any{})
 	image.AddPropertyOverride(jsii.String("EnvironmentVariables"), &[]any{})
 
+	jitSecrets := stack.FormatArn(&awscdk.ArnComponents{
+		Service: jsii.String("secretsmanager"), Resource: jsii.String("secret"),
+		ResourceName: jsii.String(jitPrefix + "*"), ArnFormat: awscdk.ArnFormat_COLON_RESOURCE_NAME,
+	})
+	executionRole.AddToPolicy(awsiam.NewPolicyStatement(&awsiam.PolicyStatementProps{
+		Actions:   jsii.Strings("secretsmanager:GetSecretValue", "secretsmanager:DeleteSecret"),
+		Resources: &[]*string{jitSecrets},
+	}))
 	executionRole.AddToPolicy(awsiam.NewPolicyStatement(&awsiam.PolicyStatementProps{
 		Actions:   jsii.Strings("lambda:TerminateMicrovm"),
 		Resources: &[]*string{image.AttrImageArn()},
@@ -118,6 +127,7 @@ func NewGithubRunnerMicrovmsStack(scope constructs.Construct, id string, props *
 			"IMAGE_ARN":          image.AttrImageArn(),
 			"EXECUTION_ROLE_ARN": executionRole.RoleArn(),
 			"LOG_GROUP":          logGroup.LogGroupName(),
+			"JIT_PREFIX":         jsii.String(jitPrefix),
 		},
 	})
 
@@ -131,6 +141,7 @@ func NewGithubRunnerMicrovmsStack(scope constructs.Construct, id string, props *
 		}))
 	}
 	allow(image.AttrImageArn(), "lambda:RunMicrovm")
+	allow(jitSecrets, "secretsmanager:CreateSecret", "secretsmanager:DeleteSecret")
 	allow(jsii.String("*"), "lambda:PassNetworkConnector")
 
 	// Managed runner to compare with the DIY one: CodeBuild gives each job its own Lambda MicroVM.

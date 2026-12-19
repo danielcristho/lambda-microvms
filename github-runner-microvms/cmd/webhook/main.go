@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -86,14 +87,20 @@ func (h handler) handle(ctx context.Context, req events.LambdaFunctionURLRequest
 	if err != nil {
 		return reply(http.StatusBadGateway), err
 	}
+
+	name := os.Getenv("JIT_PREFIX") + rand.Text()
+	if _, err := h.secrets.CreateSecret(ctx, &secretsmanager.CreateSecretInput{Name: &name, SecretString: &jit}); err != nil {
+		return reply(http.StatusBadGateway), err
+	}
 	out, err := h.microvms.RunMicrovm(ctx, &lambdamicrovms.RunMicrovmInput{
 		ImageIdentifier:          aws.String(os.Getenv("IMAGE_ARN")),
 		ExecutionRoleArn:         aws.String(os.Getenv("EXECUTION_ROLE_ARN")),
 		MaximumDurationInSeconds: aws.Int32(3600),
-		RunHookPayload:           &jit,
+		RunHookPayload:           &name,
 		Logging:                  &types.LoggingMemberCloudWatch{Value: types.CloudWatchLogging{LogGroup: aws.String(os.Getenv("LOG_GROUP"))}},
 	})
 	if err != nil {
+		h.secrets.DeleteSecret(ctx, &secretsmanager.DeleteSecretInput{SecretId: &name, ForceDeleteWithoutRecovery: aws.Bool(true)})
 		return reply(http.StatusBadGateway), err
 	}
 	log.Printf("job %d (%s): started %s", e.WorkflowJob.ID, e.Repository.FullName, aws.ToString(out.MicrovmId))
