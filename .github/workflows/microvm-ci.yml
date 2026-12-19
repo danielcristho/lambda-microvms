@@ -17,7 +17,7 @@ jobs:
         working-directory: functions-microvms-benchmarking
     steps:
       - uses: actions/checkout@v4
-      - if: matrix.runner != 'microvm'
+      - if: matrix.runner == 'ubuntu-24.04-arm'
         uses: actions/setup-go@v5
         with:
           go-version-file: functions-microvms-benchmarking/go.mod
