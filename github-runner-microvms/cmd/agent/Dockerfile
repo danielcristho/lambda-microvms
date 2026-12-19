@@ -11,7 +11,7 @@ FROM public.ecr.aws/docker/library/golang:1.26 AS go
 
 FROM public.ecr.aws/lambda/microvms:al2023-minimal
 
-RUN dnf install -y libicu krb5-libs openssl-libs zlib tar gzip git findutils which \
+RUN dnf install -y libicu krb5-libs zlib tar gzip git findutils which \
     && dnf clean all
 
 COPY runner-version /tmp/runner-version
