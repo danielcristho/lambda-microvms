@@ -66,5 +66,32 @@ codebuild-auth:
 logs:
     aws logs tail --follow "$(jq -er '.[].LogGroup' outputs.json)"
 
+# Trigger the workflow n times.
+runs n="10":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    last() { gh run list -w microvm-ci.yml -L1 --json databaseId -q '.[0].databaseId // 0'; }
+    for i in $(seq {{n}}); do
+        before=$(last)
+        gh workflow run microvm-ci.yml
+        until id=$(last) && [ "$id" != "$before" ]; do sleep 2; done
+        echo "run $i/{{n}}: $id"
+        gh run watch "$id" --exit-status >/dev/null || echo "run $id failed"
+    done
+
+# Queue time and job duration per runner.
+measure:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p results
+    out=results/jobs-$(date -u +%Y%m%dT%H%M%SZ).jsonl
+    for id in $(gh run list -w microvm-ci.yml -L 100 --status success --json databaseId -q '.[].databaseId'); do
+        gh api "repos/{owner}/{repo}/actions/runs/$id/jobs" --jq '.jobs[]
+            | {run: .run_id, runner: (.labels[0] | if startswith("codebuild-") then "codebuild" else . end),
+               created_at, started_at, completed_at, steps: [.steps[] | {name, started_at, completed_at}]}'
+    done | jq -c . > "$out"
+    echo "$(wc -l < "$out") jobs -> $out"
+    jq -rs -f measure.jq "$out" | column -t -s $'\t'
+
 destroy: build
     cdk destroy
