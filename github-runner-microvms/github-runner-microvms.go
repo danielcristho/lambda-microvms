@@ -124,8 +124,8 @@ func NewGithubRunnerMicrovmsStack(scope constructs.Construct, id string, props *
 	allow(image.AttrImageArn(), "lambda:RunMicrovm")
 	allow(jsii.String("*"), "lambda:PassNetworkConnector")
 
-	// CodeBuild project to compare with the ephemeral MicroVM runner. It uses the same image and execution role, but is not ephemeral: it runs in a CodeBuild-hosted container that can be reused for multiple jobs.
-	awscodebuild.NewProject(stack, jsii.String("CodebuildRunner"), &awscodebuild.ProjectProps{
+	// Managed runner to compare with the DIY one: CodeBuild gives each job its own Lambda MicroVM.
+	cb := awscodebuild.NewProject(stack, jsii.String("CodebuildRunner"), &awscodebuild.ProjectProps{
 		ProjectName: jsii.String(codebuildProject),
 		Source: awscodebuild.Source_GitHub(&awscodebuild.GitHubSourceProps{
 			Owner:   jsii.String(githubOwner),
@@ -136,13 +136,16 @@ func NewGithubRunnerMicrovmsStack(scope constructs.Construct, id string, props *
 			},
 		}),
 		Environment: &awscodebuild.BuildEnvironment{
-			BuildImage:  awscodebuild.LinuxArmBuildImage_AMAZON_LINUX_2023_STANDARD_3_0(),
-			ComputeType: awscodebuild.ComputeType_SMALL,
+			BuildImage: awscodebuild.LinuxArmBuildImage_FromCodeBuildImageId(jsii.String("aws/codebuild/amazonlinux-aarch64-lambda-microvm-standard:go1.26")),
 		},
 		Logging: &awscodebuild.LoggingOptions{
 			CloudWatch: &awscodebuild.CloudWatchLoggingOptions{LogGroup: newLogGroup(stack, "CodebuildLogs", nil)},
 		},
 	})
+	// ponytail: CDK 2.261 has no MicroVM compute enums yet, so set them on the L1 resource
+	cfn := cb.Node().DefaultChild().(awscodebuild.CfnProject)
+	cfn.AddPropertyOverride(jsii.String("Environment.Type"), "ARM_LAMBDA_MICROVM")
+	cfn.AddPropertyOverride(jsii.String("Environment.ComputeType"), "BUILD_MICROVM_BASE_2GB")
 
 	for name, value := range map[string]*string{
 		"WebhookUrl": url.Url(),
