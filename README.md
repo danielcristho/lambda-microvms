@@ -8,3 +8,20 @@ MicroVM (micro virtual machine) is a lightweight VM that boots in milliseconds, 
 AWS just launched a new product called Lambda MicroVMs in July 2026. You can read more about it here: [AWS announcement](https://aws.amazon.com/blogs/compute/announcing-lambda-microvms-serverless-compute-environments-with-vm-level-isolation-and-near-instant-startup/)
 
 This repo is a bunch of implementations for AWS Lambda MicroVMs.
+
+## Projects
+
+Each directory is its own CDK app (Go) and its own blog post.
+
+| # | Project | What it does | Blog post |
+|---|---------|--------------|-----------|
+| 1 | **[Functions vs. MicroVMs](./functions-microvms-benchmarking/)** | Benchmarks Lambda Functions and Lambda MicroVMs in Go: cold start, warm latency, concurrency, DynamoDB, and idle behavior | [Lambda Functions vs. MicroVMs: The Good, the Bad, and the Trade-offs](https://danielcristho.site/blog/lambda-functions-microvms/) |
+| 2 | **[GitHub Actions Runners](./github-runner-microvms/)** | Runs GitHub Actions jobs on Lambda MicroVMs, one MicroVM per job, and compares a DIY runner, CodeBuild on Lambda MicroVM, and a GitHub-hosted runner | [MicroVMs as GitHub Actions Runners: DIY vs. CodeBuild](https://danielcristho.site/blog/lambda-microvms-as-github-actions/) |
+
+The series is also on [AWS Builder Center](https://builder.aws.com/content/3Ngufson0sVfb0or29NzLxjn9mq/lambda-functions-vs-microvms-the-good-the-bad-and-the-trade-offs).
+
+**Stack:** AWS CDK (Go), AWS Lambda, Lambda MicroVMs, Amazon DynamoDB, AWS CodeBuild, GitHub Actions
+
+## Before you deploy
+
+Each project creates real AWS resources. Every folder has a `justfile`: `just deploy` to bring it up, `just destroy` when you're done. Image versions keep costing storage until you delete them, even with no MicroVM running.
