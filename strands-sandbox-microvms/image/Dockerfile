@@ -10,7 +10,7 @@ ENV UV_PYTHON_INSTALL_DIR=/opt/python
 RUN uv venv --python "$PYTHON" /opt/venv \
     && uv pip install --python /opt/venv --no-cache pandas numpy
 
-FROM public.ecr.aws/lambda/microvms:al2023-minimal
+FROM public.ecr.aws/lambda/microvms:al2023-minimal AS sandbox
 
 COPY --from=builder /opt/python /opt/python
 COPY --from=builder /opt/venv /opt/venv
