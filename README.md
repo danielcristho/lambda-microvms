@@ -22,6 +22,11 @@ The series is also on [AWS Builder Center](https://builder.aws.com/content/3Nguf
 
 **Stack:** AWS CDK (Go), AWS Lambda, Lambda MicroVMs, Amazon DynamoDB, AWS CodeBuild, GitHub Actions
 
-## Before you deploy
+## Requirements:
+
+- [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html), a version with the `lambda-microvms` commands
+- [AWS CDK CLI](https://docs.aws.amazon.com/cdk/v2/guide/getting-started.html) and [Go](https://go.dev/dl/) 1.26
+- [`just`](https://github.com/casey/just) and [`jq`](https://jqlang.org/)
+- [`uv`](https://docs.astral.sh/uv/) for the Python agent, and the [GitHub CLI](https://cli.github.com/) for the runner timing script
 
 Each project creates real AWS resources. Every folder has a `justfile`: `just deploy` to bring it up, `just destroy` when you're done. Image versions keep costing storage until you delete them, even with no MicroVM running.
