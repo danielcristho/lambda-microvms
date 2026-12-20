@@ -1,5 +1,5 @@
 {
-  "app": "go mod download && go run strands-sandbox-microvms.go",
+  "app": "go mod download && go run .",
   "watch": {
     "include": [
       "**"

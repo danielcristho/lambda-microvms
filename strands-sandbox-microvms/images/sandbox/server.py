@@ -1,29 +1,14 @@
-"""Runs Python code sent by the agent and serves the MicroVM image hooks."""
+"""Serves POST :8080/exec for the agent and the image hooks on :9000."""
 
-import contextlib
-import io
 import json
-import traceback
-
+import os
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from threading import Lock, Thread
+from threading import Thread
 
-import numpy  # noqa: F401
-import pandas  # noqa: F401
+from executor import Executor
 
-namespace = {"__name__": "__sandbox__"}
-lock = Lock()
-
-
-def run(code):
-    buf = io.StringIO()
-    error = ""
-    with lock, contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
-        try:
-            exec(code, namespace)
-        except Exception:
-            error = traceback.format_exc(limit=3)
-    return {"output": buf.getvalue()[-10000:], "error": error}
+TIMEOUT_SECONDS = int(os.environ.get("SANDBOX_TIMEOUT", "30"))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -39,14 +24,16 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.rstrip("/")
         if path == "/exec":
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            self.reply(200, run(body["code"]))
+            t0 = time.perf_counter()
+            result = executor.run(body["code"])
+            self.reply(200, result | {"seconds": round(time.perf_counter() - t0, 3)})
         elif path.endswith("/ready"):
             self.reply(200)
         elif path.endswith("/validate"):
-            result = run("import pandas as pd\nprint(pd.DataFrame({'a': [1, 2]}).describe())")
+            # Touch pandas so Lambda prefetches its pages on run, then start clean.
+            result = executor.run("import pandas as pd\nprint(pd.DataFrame({'a': [1, 2]}).describe())")
+            executor.reset()
             self.reply(500 if result["error"] else 200)
-            namespace.clear()
-            namespace["__name__"] = "__sandbox__"
         else:
             self.reply(404)
 
@@ -55,5 +42,6 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    executor = Executor(TIMEOUT_SECONDS)
     Thread(target=ThreadingHTTPServer(("0.0.0.0", 9000), Handler).serve_forever, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", 8080), Handler).serve_forever()

@@ -1,25 +1,31 @@
-# Strands agent with a Lambda MicroVM sandbox Just recipe.
+# Strands agent with a Lambda MicroVM sandbox, behind a password-protected gateway.
 
 export AWS_PAGER := ""
 
 default:
     @just --list
 
-synth:
+# Build the gateway Lambda
+build:
+    GOOS=linux GOARCH=arm64 go build -tags lambda.norpc -ldflags="-s -w" -o build/gateway/bootstrap ./cmd/gateway
+
+synth: build
     cdk synth --quiet
 
-# Build the sandbox image
-deploy:
-    cdk deploy --outputs-file outputs.json
+# Deploy the network, both images, and the gateway (several minutes)
+deploy: build
+    cdk deploy --all --outputs-file outputs.json
 
-# Chat with the agent
-    IMAGE_ARN="$(jq -er '.[].ImageArn' outputs.json)" \
-    EXECUTION_ROLE_ARN="$(jq -er '.[].ExecutionRoleArn' outputs.json)" \
-    uv run --project agent agent/agent.py
+# Gateway URL; open it in a browser, any user name, the password from `just password`
+url:
+    @jq -er 'add.GatewayUrl' outputs.json
 
-# Image build and sandbox logs
+password:
+    @aws secretsmanager get-secret-value --region us-east-1 --secret-id "$(jq -er 'add.PasswordSecretArn' outputs.json)" --query SecretString --output text
+
+# Agent MicroVM logs (prints, hook calls)
 logs:
-    aws logs tail "$(jq -er '.[].LogGroup' outputs.json)" --region us-east-1 --follow
+    aws logs tail "$(jq -er 'add.AgentLogGroup' outputs.json)" --region us-east-1 --follow
 
 destroy:
-    cdk destroy
+    cdk destroy --all

@@ -14,8 +14,8 @@ FROM public.ecr.aws/lambda/microvms:al2023-minimal AS sandbox
 
 COPY --from=builder /opt/python /opt/python
 COPY --from=builder /opt/venv /opt/venv
-COPY sandbox.py /app/
+COPY server.py executor.py /app/
 
 EXPOSE 8080 9000
 
-CMD ["/opt/venv/bin/python", "/app/sandbox.py"]
+CMD ["/opt/venv/bin/python", "/app/server.py"]
