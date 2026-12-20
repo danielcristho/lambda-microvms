@@ -1,4 +1,4 @@
-# Summarize jobs from `just measure`: seconds per runner (GitHub timestamps have 1 s resolution).
+# Summarize jobs
 def secs(a; b): (b | fromdateiso8601) - (a | fromdateiso8601);
 def pct(p): sort | .[(length - 1) * p | floor];
 def row(f): [(map(f) | pct(0.5)), (map(f) | pct(0.95))];

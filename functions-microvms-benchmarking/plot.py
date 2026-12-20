@@ -53,8 +53,6 @@ def load(path):
     rows = [json.loads(line) for line in Path(path).read_text().splitlines()]
     ids = Counter(t["idBefore"] for t in rows if t.get("idBefore"))
     for t in rows:
-        # An ID shared by several MicroVMs belongs to the snapshot: the first request
-        # beat the /run hook that resets it. The logs show the state survived.
         if ids[t.get("idBefore")] > 1:
             t["stateKept"] = True
         if t.get("error"):
