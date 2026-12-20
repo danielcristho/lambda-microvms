@@ -1,0 +1,25 @@
+# Strands agent with a Lambda MicroVM sandbox Just recipe.
+
+export AWS_PAGER := ""
+
+default:
+    @just --list
+
+synth:
+    cdk synth --quiet
+
+# Build the sandbox image
+deploy:
+    cdk deploy --outputs-file outputs.json
+
+# Chat with the agent
+    IMAGE_ARN="$(jq -er '.[].ImageArn' outputs.json)" \
+    EXECUTION_ROLE_ARN="$(jq -er '.[].ExecutionRoleArn' outputs.json)" \
+    uv run --project agent agent/agent.py
+
+# Image build and sandbox logs
+logs:
+    aws logs tail "$(jq -er '.[].LogGroup' outputs.json)" --region us-east-1 --follow
+
+destroy:
+    cdk destroy
