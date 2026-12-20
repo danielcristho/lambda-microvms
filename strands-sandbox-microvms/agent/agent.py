@@ -1,16 +1,12 @@
-"""A Strands agent whose run_python tool executes code in a Lambda MicroVM.
+"""Strands agent that runs Python code in a MicroVM sandbox."""
 
-One MicroVM per chat session. The idle policy suspends it between turns and
-resumes it on the next request, so variables survive while compute stops.
-"""
-
-import os
-import time
+from strands import Agent, tool
+from strands.models import BedrockModel
 
 import boto3
 import requests
-from strands import Agent, tool
-from strands.models import BedrockModel
+import os
+import time
 
 REGION = os.environ.get("AWS_REGION", "us-east-1")
 microvms = boto3.client("lambda-microvms", region_name=REGION)
@@ -57,7 +53,7 @@ def run_python(code: str) -> str:
 def main():
     model = BedrockModel(model_id=os.environ.get("MODEL_ID", "global.anthropic.claude-haiku-5-5"), region_name=REGION)
     agent = Agent(model=model, tools=[run_python],
-                  system_prompt="You answer by writing and running Python with run_python. Keep code short.")
+                    system_prompt="You answer by writing and running Python with run_python. Keep code short.")
     try:
         while (prompt := input("\n> ").strip()) not in ("", "exit"):
             agent(prompt)

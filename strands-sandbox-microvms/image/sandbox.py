@@ -1,13 +1,10 @@
-"""Runs Python code sent by the agent and serves the MicroVM image hooks.
-
-POST :8080/exec {"code": "..."} -> {"output": "...", "error": "..."}
-Variables live in one namespace, so they survive between calls and across suspend.
-"""
+"""Runs Python code sent by the agent and serves the MicroVM image hooks."""
 
 import contextlib
 import io
 import json
 import traceback
+
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock, Thread
 
