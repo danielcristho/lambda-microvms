@@ -11,6 +11,7 @@ import gradio as gr
 import tools
 
 import os
+import re
 import socket
 import uuid
 
@@ -41,7 +42,7 @@ async def chat(message, history):
                 elif "toolResult" in block:
                     out = "".join(c.get("text", "") for c in block["toolResult"]["content"]).strip()
                     text += f"```text\n{out or '(no output)'}\n```\n\n"
-        yield text
+        yield re.sub(r"<thinking>.*?(</thinking>|$)", "", text, flags=re.S)  # hide the plan that Nova writes in these tags
 
 
 class Hooks(BaseHTTPRequestHandler):
@@ -61,7 +62,17 @@ class Hooks(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     Thread(target=ThreadingHTTPServer(("0.0.0.0", 9000), Hooks).serve_forever, daemon=True).start()
+    # Gradio UI config.
+    olive = gr.themes.Color(
+        c50="#f6f7ee", c100="#eceed9", c200="#d9ddb3", c300="#c2c886", c400="#a8b05e",
+        c500="#8a9442", c600="#6b7533", c700="#545c2a", c800="#434a25", c900="#383e22", c950="#1e220f",
+    )
     gr.ChatInterface(
         chat,
         title="Strands agent with a MicroVM sandbox",
-    ).launch(server_name="0.0.0.0", server_port=8080, ssr_mode=False)
+        chatbot=gr.Chatbot(height=460),
+        fill_height=False,
+    ).launch(
+        server_name="0.0.0.0", server_port=8080, ssr_mode=False,
+        theme=gr.themes.Soft(primary_hue=olive), css="footer {display: none !important}",
+    )
