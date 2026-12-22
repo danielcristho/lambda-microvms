@@ -26,7 +26,7 @@ func main() {
 		StackProps:   env,
 		Sandbox:      box.Image,
 		ConnectorArn: net.ConnectorArn,
-		ModelID:      "global.anthropic.claude-haiku-5-5",
+		ModelID:      "global.anthropic.claude-haiku-4-5-20251001-v1:0", // Use a bedrock model.
 	})
 	gateway.New(app, "gateway-stack", &gateway.Props{StackProps: env, Agent: ag.Image})
 
