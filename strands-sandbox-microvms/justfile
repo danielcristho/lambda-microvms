@@ -14,7 +14,7 @@ synth: build
 
 # Deploy all stacks (several minutes)
 deploy: build
-    cdk deploy --all --outputs-file outputs.json
+    cdk deploy --all --outputs-file outputs.json --require-approval never
 
 # Gateway URL
 url:
@@ -28,4 +28,4 @@ logs:
     aws logs tail "$(jq -er 'add.AgentLogGroup' outputs.json)" --region us-east-1 --follow
 
 destroy:
-    cdk destroy --all
+    cdk destroy --all --force
