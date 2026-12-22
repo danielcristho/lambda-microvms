@@ -26,3 +26,6 @@ results/
 # Python
 .venv/
 __pycache__/
+
+# Blog images, kept local
+assets/

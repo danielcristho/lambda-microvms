@@ -1,8 +1,5 @@
-// Command gateway sits between the browser and the agent MicroVM.
-//
-// Browsers can't send X-aws-proxy-auth, so the gateway checks a password,
-// starts one agent MicroVM per browser session, and forwards every request
-// with a token, streaming the response back (Gradio uses server-sent events).
+// Gateway for a single MicroVM running the strands-agent image.
+
 package main
 
 import (
@@ -39,7 +36,6 @@ type session struct {
 var (
 	client   *lambdamicrovms.Client
 	password string
-	// ponytail: per-instance cache, a cold instance pays one GetMicrovm + token per session
 	sessions sync.Map // microvm id -> session
 	upstream = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 )
@@ -66,7 +62,6 @@ func main() {
 }
 
 func handle(ctx context.Context, req events.LambdaFunctionURLRequest) (*events.LambdaFunctionURLStreamingResponse, error) {
-	// Checked before anything else, so a stranger with the URL can't start a MicroVM.
 	if !authorized(req.Headers["authorization"]) {
 		return &events.LambdaFunctionURLStreamingResponse{
 			StatusCode: http.StatusUnauthorized,
@@ -106,6 +101,7 @@ func handle(ctx context.Context, req events.LambdaFunctionURLRequest) (*events.L
 	}, nil
 }
 
+// authorized checks if the request has valid authentication.
 func authorized(header string) bool {
 	raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(header, "Basic "))
 	if err != nil {
@@ -213,6 +209,8 @@ func forward(ctx context.Context, req events.LambdaFunctionURLRequest, s session
 	if len(cookies) > 0 {
 		up.Header.Set("Cookie", strings.Join(cookies, "; "))
 	}
+
+	// Add the MicroVM auth token and forwarder.
 	up.Header.Set("X-aws-proxy-auth", s.token)
 	up.Header.Set("X-Forwarded-Host", req.Headers["host"])
 	up.Header.Set("X-Forwarded-Proto", "https")

@@ -13,7 +13,7 @@ func TestAuthorized(t *testing.T) {
 		basic(":s3cret"):    true,
 		basic("me:wrong"):   false,
 		basic("me:s3cret!"): false,
-		basic("s3cret"):     false, // no colon: the whole value is the user name
+		basic("s3cret"):     false,
 		"":                  false,
 		"Bearer s3cret":     false,
 	} {
