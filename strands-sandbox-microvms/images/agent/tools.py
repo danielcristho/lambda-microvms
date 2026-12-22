@@ -13,7 +13,8 @@ sandbox = Sandbox(os.environ.get("AWS_REGION", "us-east-1"))
 def run_python(code: str) -> str:
     """Run Python code in a sandbox and return the printed output.
 
-    Variables persist between calls. pandas and numpy are installed.
+    The sandbox is Linux with the full Python standard library, plus pandas and numpy.
+    Variables persist between calls.
     The sandbox has no internet access, and each call stops after 30 seconds.
     Use print() to see results.
     """
