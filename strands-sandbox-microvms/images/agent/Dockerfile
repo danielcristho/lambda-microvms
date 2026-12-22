@@ -15,6 +15,7 @@ COPY --from=builder /opt/venv /opt/venv
 COPY server.py tools.py sandbox.py /app/
 
 WORKDIR /app
+
 EXPOSE 8080 9000
 
 CMD ["/opt/venv/bin/python", "/app/server.py"]
