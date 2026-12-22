@@ -17,4 +17,4 @@ COPY server.py tools.py sandbox.py /app/
 WORKDIR /app
 EXPOSE 8080 9000
 
-CMD ["/opt/venv/bin/opentelemetry-instrument", "/opt/venv/bin/python", "/app/server.py"]
+CMD ["/opt/venv/bin/python", "/app/server.py"]
