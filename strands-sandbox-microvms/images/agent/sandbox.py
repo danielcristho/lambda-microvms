@@ -12,11 +12,18 @@ tracer = trace.get_tracer("strands-sandbox")
 
 class Sandbox:
     def __init__(self, region):
-        self.client = boto3.client("lambda-microvms", region_name=region)
-        self.id = self.url = self.token = None
+        self.region = region
+        self.client = self.id = self.url = self.token = None
         self.expires = 0.0
+        self.events = [] # log lines for debugging
+
+    # Log line, debug mode.
+    def log(self, line):
+        print(f"[sandbox] {line}")
+        self.events.append(line)
 
     def start(self):
+        self.client = boto3.client("lambda-microvms", region_name=self.region) # keep the build role credntial.
         with tracer.start_as_current_span("sandbox.start") as span:
             vm = self.client.run_microvm(
                 imageIdentifier=os.environ["SANDBOX_IMAGE_ARN"],
@@ -28,7 +35,7 @@ class Sandbox:
             )
             self.id, self.url = vm["microvmId"], "https://" + vm["endpoint"].removeprefix("https://")
             span.set_attribute("microvm.id", self.id)
-        print(f"[sandbox] started {self.id}")
+        self.log(f"started {self.id}")
 
     def refresh_token(self):
         out = self.client.create_microvm_auth_token(
@@ -44,7 +51,7 @@ class Sandbox:
         with tracer.start_as_current_span("sandbox.exec") as span:
             t0 = time.perf_counter()
             r = requests.post(f"{self.url}/exec", json={"code": code},
-                              headers={"X-aws-proxy-auth": self.token}, timeout=120)
+                                headers={"X-aws-proxy-auth": self.token}, timeout=120)
             r.raise_for_status()
             result = r.json()
             total = time.perf_counter() - t0
@@ -55,10 +62,10 @@ class Sandbox:
                 "sandbox.wait_seconds": round(total - result["seconds"], 3),
                 "sandbox.error": bool(result["error"]),
             })
-        print(f"[sandbox] {total:.2f}s total, {result['seconds']:.2f}s running code")
+        self.log(f"ran on {self.id}, {result['seconds']:.2f}s running code, {total:.2f}s total")
         return result
 
     def close(self):
         if self.id:
             self.client.terminate_microvm(microvmIdentifier=self.id)
-            print(f"[sandbox] terminated {self.id}")
+            self.log(f"terminated {self.id}")
