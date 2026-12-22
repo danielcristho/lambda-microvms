@@ -1,16 +1,20 @@
-// Gateway for a single MicroVM running the strands-agent image.
+// Gateway in front of the agent MicroVMs.
 
 package main
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -25,7 +29,17 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 )
 
-const cookieName = "mvm"
+const (
+	cookieName = "mvm"  // agent MicroVM id
+	authCookie = "auth" // set after sign in
+	loginPath  = "/gateway/login"
+)
+
+// Function URLs rename WWW-Authenticate, so the gateway serves a login form.
+const loginPage = `<!doctype html><title>Sign in</title>
+<form method="post" action="` + loginPath + `" style="font-family:monospace;margin:20vh auto;width:16em">
+<p>Strands agent</p><input type="password" name="password" autofocus style="width:100%">
+<p><button>Sign in</button> {msg}</p></form>`
 
 type session struct {
 	endpoint string
@@ -40,7 +54,7 @@ var (
 	upstream = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 )
 
-// Hop-by-hop headers, and the gateway's own password, never go upstream.
+// Headers that never go upstream.
 var dropRequest = map[string]bool{"host": true, "authorization": true, "connection": true, "content-length": true, "cookie": true}
 var dropResponse = map[string]bool{"connection": true, "transfer-encoding": true, "content-length": true, "set-cookie": true}
 
@@ -62,15 +76,14 @@ func main() {
 }
 
 func handle(ctx context.Context, req events.LambdaFunctionURLRequest) (*events.LambdaFunctionURLStreamingResponse, error) {
-	if !authorized(req.Headers["authorization"]) {
-		return &events.LambdaFunctionURLStreamingResponse{
-			StatusCode: http.StatusUnauthorized,
-			Headers:    map[string]string{"WWW-Authenticate": `Basic realm="strands-agent"`},
-			Body:       strings.NewReader("password required\n"),
-		}, nil
+	id, auth, cookies := splitCookies(req.Cookies)
+	if req.RawPath == loginPath && req.RequestContext.HTTP.Method == http.MethodPost {
+		return login(req), nil
+	}
+	if !authorized(auth) {
+		return page(http.StatusUnauthorized, ""), nil
 	}
 
-	id, cookies := splitCookies(req.Cookies)
 	var setCookies []string
 	s, err := lookup(ctx, id)
 	if err != nil {
@@ -101,29 +114,58 @@ func handle(ctx context.Context, req events.LambdaFunctionURLRequest) (*events.L
 	}, nil
 }
 
-// authorized checks if the request has valid authentication.
-func authorized(header string) bool {
-	raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(header, "Basic "))
-	if err != nil {
-		return false
-	}
-	_, pass, _ := strings.Cut(string(raw), ":") // any user name
-	return subtle.ConstantTimeCompare([]byte(pass), []byte(password)) == 1
+// authToken is the cookie value, an HMAC of the password.
+func authToken() string {
+	mac := hmac.New(sha256.New, []byte(password))
+	mac.Write([]byte("strands-gateway"))
+	return hex.EncodeToString(mac.Sum(nil))
 }
 
-// splitCookies takes the gateway's session cookie out and keeps the rest for Gradio.
-func splitCookies(all []string) (id string, rest []string) {
+func authorized(cookie string) bool {
+	return cookie != "" && subtle.ConstantTimeCompare([]byte(cookie), []byte(authToken())) == 1
+}
+
+// login checks the form password and sets the auth cookie.
+func login(req events.LambdaFunctionURLRequest) *events.LambdaFunctionURLStreamingResponse {
+	body := req.Body
+	if req.IsBase64Encoded {
+		raw, _ := base64.StdEncoding.DecodeString(body)
+		body = string(raw)
+	}
+	form, _ := url.ParseQuery(body)
+	if subtle.ConstantTimeCompare([]byte(form.Get("password")), []byte(password)) != 1 {
+		return page(http.StatusUnauthorized, "wrong password")
+	}
+	return &events.LambdaFunctionURLStreamingResponse{
+		StatusCode: http.StatusSeeOther,
+		Headers:    map[string]string{"Location": "/"},
+		Cookies:    []string{fmt.Sprintf("%s=%s; Path=/; Max-Age=43200; Secure; HttpOnly; SameSite=Lax", authCookie, authToken())},
+	}
+}
+
+func page(status int, msg string) *events.LambdaFunctionURLStreamingResponse {
+	return &events.LambdaFunctionURLStreamingResponse{
+		StatusCode: status,
+		Headers:    map[string]string{"Content-Type": "text/html; charset=utf-8"},
+		Body:       strings.NewReader(strings.Replace(loginPage, "{msg}", msg, 1)),
+	}
+}
+
+// splitCookies keeps the gateway cookies and passes the rest to Gradio.
+func splitCookies(all []string) (id, auth string, rest []string) {
 	for _, c := range all {
 		if v, ok := strings.CutPrefix(c, cookieName+"="); ok {
 			id = v
+		} else if v, ok := strings.CutPrefix(c, authCookie+"="); ok {
+			auth = v
 		} else {
 			rest = append(rest, c)
 		}
 	}
-	return id, rest
+	return id, auth, rest
 }
 
-// lookup returns a usable endpoint and token for a live MicroVM, or an error if there is none.
+// lookup returns the endpoint and token of a live MicroVM.
 func lookup(ctx context.Context, id string) (session, error) {
 	if id == "" {
 		return session{}, errors.New("no session")
@@ -155,7 +197,7 @@ func lookup(ctx context.Context, id string) (session, error) {
 	return s, nil
 }
 
-// start runs a new agent MicroVM and waits until it serves traffic.
+// start runs an agent MicroVM and waits for RUNNING.
 func start(ctx context.Context) (string, error) {
 	t0 := time.Now()
 	out, err := client.RunMicrovm(ctx, &lambdamicrovms.RunMicrovmInput{
@@ -210,7 +252,7 @@ func forward(ctx context.Context, req events.LambdaFunctionURLRequest, s session
 		up.Header.Set("Cookie", strings.Join(cookies, "; "))
 	}
 
-	// Add the MicroVM auth token and forwarder.
+	// Add the MicroVM auth token.
 	up.Header.Set("X-aws-proxy-auth", s.token)
 	up.Header.Set("X-Forwarded-Host", req.Headers["host"])
 	up.Header.Set("X-Forwarded-Proto", "https")
