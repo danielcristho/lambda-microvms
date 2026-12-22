@@ -1,4 +1,4 @@
-"""Gradio chat for one session on :8080, and the MicroVM hooks on :9000."""
+"""Gradio chat on port 8080, MicroVM hooks on port 9000."""
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
@@ -18,10 +18,9 @@ state = {"agent": None}
 
 
 def agent():
-    # Created on the first chat, after the snapshot, so each MicroVM gets its own session ID.
     if state["agent"] is None:
         state["agent"] = Agent(
-            model=BedrockModel(model_id=os.environ["MODEL_ID"], region_name=os.environ["AWS_REGION"]),
+            model=BedrockModel(model_id=os.environ["MODEL_ID"], region_name=os.environ.get("AWS_REGION", "us-east-1")),
             tools=[tools.run_python],
             system_prompt="You answer by writing and running Python with run_python. Keep code short.",
             trace_attributes={"session.id": uuid.uuid4().hex},
@@ -31,13 +30,11 @@ def agent():
 
 
 async def chat(message, history):
-    # ponytail: Gradio history is ignored, the Strands agent keeps the conversation itself
     text = ""
     async for event in agent().stream_async(message):
         if "data" in event:
             text += event["data"]
         elif "message" in event:
-            # Show the code the agent ran and what the sandbox printed.
             for block in event["message"]["content"]:
                 if "toolUse" in block:
                     text += f"\n\n```python\n{block['toolUse']['input'].get('code', '')}\n```\n"
@@ -51,11 +48,10 @@ class Hooks(BaseHTTPRequestHandler):
     def do_POST(self):
         status = 200
         if self.path.endswith("/ready"):
-            # Snapshot only once Gradio listens on 8080.
             with socket.socket() as s:
                 status = 200 if s.connect_ex(("127.0.0.1", 8080)) == 0 else 503
         elif self.path.endswith("/terminate"):
-            tools.sandbox.close()  # the sandbox ends with its agent
+            tools.sandbox.close()  # the sandbox ends with the agent
         self.send_response(status)
         self.end_headers()
 
