@@ -7,6 +7,11 @@ from threading import Thread
 from strands import Agent
 from strands.models import BedrockModel
 import gradio as gr
+from amazon.opentelemetry.distro.exporter.otlp.aws.traces.otlp_aws_span_exporter import OTLPAwsSpanExporter
+from opentelemetry import trace
+from opentelemetry.sdk.resources import Resource
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
 
 import tools
 
@@ -18,12 +23,26 @@ import uuid
 state = {"agent": None}
 
 
+def tracing(region):
+    # Set up after the snapshot. An exporter made at boot signs with the build role credentials.
+    headers = dict(kv.split("=", 1) for kv in os.environ["OTEL_EXPORTER_OTLP_TRACES_HEADERS"].split(","))
+    exporter = OTLPAwsSpanExporter(aws_region=region, endpoint=os.environ["OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"], headers=headers)
+    provider = TracerProvider(resource=Resource.create())  # service.name comes from OTEL_SERVICE_NAME
+    provider.add_span_processor(BatchSpanProcessor(exporter))
+    trace.set_tracer_provider(provider)
+
+
 def agent():
     if state["agent"] is None:
+        region = os.environ.get("AWS_REGION", "us-east-1")
+        tracing(region)
         state["agent"] = Agent(
-            model=BedrockModel(model_id=os.environ["MODEL_ID"], region_name=os.environ.get("AWS_REGION", "us-east-1")),
+            model=BedrockModel(model_id=os.environ["MODEL_ID"], region_name=region),
             tools=[tools.run_python],
-            system_prompt="You answer by writing and running Python with run_python. Keep code short.",
+            system_prompt=(
+                "You answer by writing and running Python with run_python. Keep code short. "
+                "When the user asks to run code, run it with run_python and show the result, even if it may fail."
+            ),
             trace_attributes={"session.id": uuid.uuid4().hex},
             callback_handler=None,
         )
@@ -41,7 +60,9 @@ async def chat(message, history):
                     text += f"\n\n```python\n{block['toolUse']['input'].get('code', '')}\n```\n"
                 elif "toolResult" in block:
                     out = "".join(c.get("text", "") for c in block["toolResult"]["content"]).strip()
-                    text += f"```text\n{out or '(no output)'}\n```\n\n"
+                    text += f"```text\n{out or '(no output)'}\n```\n"
+                    logs, tools.sandbox.events[:] = list(tools.sandbox.events), []
+                    text += "".join(f"> `{line}`\n" for line in logs) + "\n"
         yield re.sub(r"<thinking>.*?(</thinking>|$)", "", text, flags=re.S)  # hide the plan that Nova writes in these tags
 
 
@@ -74,5 +95,5 @@ if __name__ == "__main__":
         fill_height=False,
     ).launch(
         server_name="0.0.0.0", server_port=8080, ssr_mode=False,
-        theme=gr.themes.Soft(primary_hue=olive), css="footer {display: none !important}",
+        theme=gr.themes.Soft(primary_hue=olive, text_size=gr.themes.sizes.text_lg), css="footer {display: none !important}",
     )
