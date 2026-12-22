@@ -1,4 +1,4 @@
-// Package gateway puts a password-protected Lambda Function URL in front of the agent MicroVMs.
+// Package gateway puts a password-protected Function URL in front of the agent.
 package gateway
 
 import (

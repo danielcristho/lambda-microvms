@@ -1,4 +1,4 @@
-// network builds the sandbox's egress path.
+// Package network builds the sandbox network with no egress.
 package network
 
 import (
@@ -27,7 +27,7 @@ func New(scope constructs.Construct, id string, props *awscdk.StackProps) *Stack
 			SubnetType: awsec2.SubnetType_PRIVATE_ISOLATED,
 		}},
 	})
-	// Sandbox cannot open a connection, not even inside the VPC.
+	// No outbound rules, not even inside the VPC.
 	sg := awsec2.NewSecurityGroup(stack, jsii.String("SandboxSg"), &awsec2.SecurityGroupProps{
 		Vpc:              vpc,
 		AllowAllOutbound: jsii.Bool(false),

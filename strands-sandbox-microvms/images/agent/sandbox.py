@@ -1,6 +1,4 @@
-"""Client for one Lambda MicroVM sandbox. 
-Start -> run code -> terminate.
-"""
+"""Client for one sandbox MicroVM. Start, run code, terminate."""
 
 from opentelemetry import trace
 

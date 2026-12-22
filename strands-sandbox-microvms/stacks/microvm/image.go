@@ -1,4 +1,4 @@
-// microvm builds a MicroVM image with its build role, execution role, and log group.
+// Package microvm builds a MicroVM image with roles and a log group.
 package microvm
 
 import (

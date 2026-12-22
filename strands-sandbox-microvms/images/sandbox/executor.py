@@ -1,8 +1,7 @@
-"""Runs code in a worker process that can be killed on timeout.
+"""Runs code in a worker process that dies on timeout.
 
-Workers fork from a forkserver that has pandas loaded, so a new worker starts
-without the import. Variables live in the worker and survive between calls
-until a timeout or a reset replaces it.
+Workers fork from a forkserver with pandas loaded, so a new worker skips the import.
+Variables stay in the worker until a timeout or a reset.
 """
 
 import contextlib

@@ -1,4 +1,4 @@
-# Strands agent with a Lambda MicroVM sandbox, behind a password-protected gateway.
+# Strands agent with a MicroVM sandbox.
 
 export AWS_PAGER := ""
 
@@ -12,18 +12,18 @@ build:
 synth: build
     cdk synth --quiet
 
-# Deploy the network, both images, and the gateway (several minutes)
+# Deploy all stacks (several minutes)
 deploy: build
     cdk deploy --all --outputs-file outputs.json
 
-# Gateway URL; open it in a browser, any user name, the password from `just password`
+# Gateway URL
 url:
     @jq -er 'add.GatewayUrl' outputs.json
 
 password:
     @aws secretsmanager get-secret-value --region us-east-1 --secret-id "$(jq -er 'add.PasswordSecretArn' outputs.json)" --query SecretString --output text
 
-# Agent MicroVM logs (prints, hook calls)
+# Agent MicroVM logs
 logs:
     aws logs tail "$(jq -er 'add.AgentLogGroup' outputs.json)" --region us-east-1 --follow
 

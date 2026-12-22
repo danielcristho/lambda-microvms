@@ -1,4 +1,4 @@
-"""Serves POST :8080/exec for the agent and the image hooks on :9000."""
+"""Serves /exec on port 8080 and the image hooks on port 9000."""
 
 import json
 import os
@@ -30,7 +30,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path.endswith("/ready"):
             self.reply(200)
         elif path.endswith("/validate"):
-            # Touch pandas so Lambda prefetches its pages on run, then start clean.
+            # Touch pandas so Lambda prefetches the pages, then start clean.
             result = executor.run("import pandas as pd\nprint(pd.DataFrame({'a': [1, 2]}).describe())")
             executor.reset()
             self.reply(500 if result["error"] else 200)
