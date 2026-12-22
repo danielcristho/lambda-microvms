@@ -64,5 +64,4 @@ if __name__ == "__main__":
     gr.ChatInterface(
         chat,
         title="Strands agent with a MicroVM sandbox",
-        description="The agent writes Python and runs it in a separate MicroVM with no internet access.",
     ).launch(server_name="0.0.0.0", server_port=8080, ssr_mode=False)
