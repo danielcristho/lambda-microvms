@@ -2,23 +2,44 @@
 
 The first message must be join {id_token}. The server takes the name from the token.
 Client to server:  join {id_token} | chat {text} | upload {name, size} | file {key, name, size}
-Server to client:  joined {user} | system {text} | chat {user, text} | upload_url {name, key, url}
-                   file {user, name, size, url} | error {text}
+                   game {action: play | move | reset, cell}
+Server to client:  joined {user} | system {text} | chat {user, text, at} | upload_url {name, key, url}
+                   file {user, name, size, url, at} | game {board, players, turn, winner} | error {text}
 """
 
 import asyncio
 import json
+import time
+from collections import deque
 
 from websockets.asyncio.server import broadcast
 
 import auth
+import game
 import storage
 
 # websocket -> username
 members = {}
+# Last messages, kept in memory like the game, so they survive a suspend and resume.
+# ponytail: lost on terminate, write to DynamoDB if history must outlive the MicroVM
+history = deque(maxlen=50)
 
 def send_all(**msg):
     broadcast(members, json.dumps(msg))
+
+
+def public(msg):
+    """A file entry keeps its S3 key, and gets a fresh download link each time it is sent."""
+    if msg["type"] != "file":
+        return msg
+    out = {k: v for k, v in msg.items() if k != "key"}
+    return {**out, "url": storage.download_url(msg["key"])}
+
+
+def post(**msg):
+    msg["at"] = time.time()
+    history.append(msg)
+    send_all(**public(msg))
 
 
 async def reply(ws, **msg):
@@ -28,7 +49,7 @@ async def reply(ws, **msg):
 async def on_message(ws, user, msg):
     kind = msg.get("type")
     if kind == "chat":
-        send_all(type="chat", user=user, text=msg.get("text", ""))
+        post(type="chat", user=user, text=msg.get("text", ""))
     elif kind == "upload":
         if int(msg.get("size", 0)) > storage.MAX_BYTES:
             await reply(ws, type="error", text="File is larger than 10 MB")
@@ -38,7 +59,13 @@ async def on_message(ws, user, msg):
     elif kind == "file":
         key = msg.get("key", "")
         if key.startswith("uploads/"):
-            send_all(type="file", user=user, name=msg.get("name"), size=msg.get("size"), url=storage.download_url(key))
+            post(type="file", user=user, name=msg.get("name"), size=msg.get("size"), key=key)
+    elif kind == "game":
+        err = game.act(user, msg.get("action"), msg.get("cell"))
+        if err:
+            await reply(ws, type="error", text=err)
+        else:
+            send_all(**game.state())
 
 
 async def join(ws):
@@ -59,6 +86,9 @@ async def handle(ws):
         return
     members[ws] = user
     await reply(ws, type="joined", user=user)
+    await reply(ws, **game.state())  # a late joiner, or a resume, sees the board as it is
+    for msg in list(history):
+        await reply(ws, **public(msg))
     send_all(type="system", text=f"{user} joined")
     print(f"{user} joined, {len(members)} online", flush=True)
     try:
