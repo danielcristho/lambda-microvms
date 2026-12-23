@@ -52,13 +52,13 @@ deploy-web:
     cd web && uv run --no-project --with flet flet publish main.py --distpath dist
     cd web/dist && zip -rq ../dist.zip .
     @set -e; \
-        app_id=$$(jq -er '.["chat-web-stack"].AppId' outputs.json); \
-        dep=$$(aws amplify create-deployment --region us-east-1 --app-id "$$app_id" --branch-name main --output json); \
-        job_id=$$(echo "$$dep" | jq -er '.jobId'); \
-        upload_url=$$(echo "$$dep" | jq -er '.zipUploadUrl'); \
-        curl -sfT web/dist.zip "$$upload_url"; \
-        aws amplify start-deployment --region us-east-1 --app-id "$$app_id" --branch-name main --job-id "$$job_id" > /dev/null; \
-        echo "Deployed: $$(jq -er '.["chat-web-stack"].Url' outputs.json)"
+        app_id=$(jq -er '.["chat-web-stack"].AppId' outputs.json); \
+        dep=$(aws amplify create-deployment --region us-east-1 --app-id "$app_id" --branch-name main --output json); \
+        job_id=$(echo "$dep" | jq -er '.jobId'); \
+        upload_url=$(echo "$dep" | jq -er '.zipUploadUrl'); \
+        curl -sfT web/dist.zip "$upload_url"; \
+        aws amplify start-deployment --region us-east-1 --app-id "$app_id" --branch-name main --job-id "$job_id" > /dev/null; \
+        echo "Deployed: $(jq -er '.["chat-web-stack"].Url' outputs.json)"
     rm -f web/dist.zip
 
 list:
