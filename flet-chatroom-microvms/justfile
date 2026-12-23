@@ -1,0 +1,74 @@
+# Flet chat room on Lambda MicroVMs.
+
+export AWS_PAGER := ""
+
+out := "jq -er '.[\"chat-room-stack\"]"
+
+default:
+    @just --list
+
+synth:
+    cdk synth --quiet
+
+# Build the the project.
+build:
+    for f in api presignup; do GOOS=linux GOARCH=arm64 go build -tags lambda.norpc -ldflags="-s -w" -o build/$f/bootstrap ./cmd/$f; done
+
+# Deploy bucket, user pool, chat image, and API.
+deploy: build
+    cdk deploy --all --outputs-file outputs.json --require-approval never
+
+# Start one chat MicroVM, prints the endpoint and the id
+run:
+    aws lambda-microvms run-microvm --region us-east-1 \
+        --image-identifier "$({{out}}.ImageArn' outputs.json)" \
+        --execution-role-arn "$({{out}}.ExecutionRoleArn' outputs.json)" \
+        --idle-policy '{"maxIdleDurationSeconds":600,"suspendedDurationSeconds":600,"autoResumeEnabled":true}' \
+        --query '[microvmId,endpoint]' --output text
+
+# Auth token for port 8080, valid 30 minutes
+token id:
+    @aws lambda-microvms create-microvm-auth-token --region us-east-1 --microvm-identifier {{id}} \
+        --expiration-in-minutes 30 --allowed-ports '[{"port":8080}]' \
+        --query 'authToken."X-aws-proxy-auth"' --output text | tr -d '\n'
+
+# Chat server on ws://localhost:8080, no MicroVM. Uploads need a deployed bucket in BUCKET.
+local:
+    cd images/chat && uv run --no-project --with websockets --with boto3 python -u server.py
+
+# Flet static build, served on http://localhost:8000. Reads the pool and API from outputs.json.
+web:
+    jq -r '"REGION = \"us-east-1\"\nCLIENT_ID = \"\(.["chat-auth-stack"].ClientId)\"\nAPI_URL = \"\(.["chat-api-stack"].ApiUrl)\""' outputs.json > web/config.py
+    cd web && uv run --no-project --with flet flet publish main.py --distpath dist
+    python3 -m http.server 8000 -d web/dist
+
+# Plain JS control test on http://localhost:8001/ws-test.html
+web-js:
+    python3 -m http.server 8001 -d .
+
+# Build Flet static site and upload it to Amplify.
+deploy-web:
+    jq -r '"REGION = \"us-east-1\"\nCLIENT_ID = \"\(.["chat-auth-stack"].ClientId)\"\nAPI_URL = \"\(.["chat-api-stack"].ApiUrl)\""' outputs.json > web/config.py
+    cd web && uv run --no-project --with flet flet publish main.py --distpath dist
+    cd web/dist && zip -rq ../dist.zip .
+    @set -e; \
+        app_id=$$(jq -er '.["chat-web-stack"].AppId' outputs.json); \
+        dep=$$(aws amplify create-deployment --region us-east-1 --app-id "$$app_id" --branch-name main --output json); \
+        job_id=$$(echo "$$dep" | jq -er '.jobId'); \
+        upload_url=$$(echo "$$dep" | jq -er '.zipUploadUrl'); \
+        curl -sfT web/dist.zip "$$upload_url"; \
+        aws amplify start-deployment --region us-east-1 --app-id "$$app_id" --branch-name main --job-id "$$job_id" > /dev/null; \
+        echo "Deployed: $$(jq -er '.["chat-web-stack"].Url' outputs.json)"
+    rm -f web/dist.zip
+
+list:
+    aws lambda-microvms list-microvms --region us-east-1 --query 'microvms[].[microvmId,state]' --output text
+
+terminate id:
+    aws lambda-microvms terminate-microvm --region us-east-1 --microvm-identifier {{id}}
+
+logs:
+    aws logs tail "$({{out}}.LogGroup' outputs.json)" --region us-east-1 --follow
+
+destroy:
+    cdk destroy --all --force

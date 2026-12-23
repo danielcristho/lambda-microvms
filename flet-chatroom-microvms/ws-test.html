@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>MicroVM WebSocket test</title>
+<input id="endpoint" placeholder="endpoint" size="60">
+<input id="token" placeholder="token" type="password" size="30">
+<button onclick="connect()">Connect</button>
+<pre id="log"></pre>
+<input id="text" placeholder="message" onkeydown="if (event.key === 'Enter') send()">
+<script>
+  let ws;
+  const log = (line) => (document.getElementById("log").textContent += line + "\n");
+  function connect() {
+    const host = document.getElementById("endpoint").value.replace(/^https:\/\//, "").replace(/\/$/, "");
+    const token = document.getElementById("token").value;
+    ws = new WebSocket(`wss://${host}/`, ["lambda-microvms", `lambda-microvms.authentication.${token}`, "lambda-microvms.port.8080"]);
+    ws.onopen = () => log("connected");
+    ws.onmessage = (ev) => { const m = JSON.parse(ev.data); log(`${m.user}: ${m.text}`); };
+    ws.onclose = (ev) => log(`closed (${ev.code})`);
+    ws.onerror = () => log("error");
+  }
+  function send() {
+    const el = document.getElementById("text");
+    ws.send(JSON.stringify({ user: "js", text: el.value }));
+    el.value = "";
+  }
+</script>

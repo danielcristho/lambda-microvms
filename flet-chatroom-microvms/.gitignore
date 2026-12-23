@@ -1,0 +1,13 @@
+# CDK
+cdk.out/
+.cdk.staging
+outputs.json
+
+# Python
+__pycache__/
+.venv/
+web/dist/
+
+# Generated
+build/
+web/config.py
