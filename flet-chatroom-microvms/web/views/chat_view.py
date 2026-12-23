@@ -28,8 +28,8 @@ class ChatView(ft.Column):
         self.messages.controls.append(render(message, self.user))
         self.update()
 
-    def add_file(self, user, name, size, url):
-        self.messages.controls.append(file_message(user, name, size, url, self.user))
+    def add_file(self, user, name, size, url, at=None):
+        self.messages.controls.append(file_message(user, name, size, url, self.user, at))
         self.update()
 
     async def send(self, e):
