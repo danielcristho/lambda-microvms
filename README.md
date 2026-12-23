@@ -11,15 +11,13 @@ This repo is a bunch of implementations for AWS Lambda MicroVMs.
 
 ## Projects
 
-Each directory is its own CDK app (Go) and its own blog post.
+Each directory is its own CDK app (Go) and its own blog post. The series is also on [AWS Builder Center](https://builder.aws.com/content/3Ngufson0sVfb0or29NzLxjn9mq/lambda-functions-vs-microvms-the-good-the-bad-and-the-trade-offs).
 
 | # | Project | What it does | Blog post |
 |---|---------|--------------|-----------|
 | 1 | **[Functions vs. MicroVMs](./functions-microvms-benchmarking/)** | Benchmarks Lambda Functions and Lambda MicroVMs in Go: cold start, warm latency, concurrency, DynamoDB, and idle behavior | [Lambda Functions vs. MicroVMs: The Good, the Bad, and the Trade-offs](https://danielcristho.site/blog/lambda-functions-microvms/) |
 | 2 | **[GitHub Actions Runners](./github-runner-microvms/)** | Runs GitHub Actions jobs on Lambda MicroVMs, one MicroVM per job, and compares a DIY runner, CodeBuild on Lambda MicroVM, and a GitHub-hosted runner | [MicroVMs as GitHub Actions Runners: DIY vs. CodeBuild](https://danielcristho.site/blog/lambda-microvms-as-github-actions/) |
 | 3 | **[Strands Agent Sandboxes](./strands-sandbox-microvms/)** | A Strands agent on Amazon Bedrock that runs its Python code in a Lambda MicroVM, one sandbox per chat with no internet access | [MicroVMs as AI Agent Sandboxes: Strands Agents and Bedrock](https://danielcristho.site/blog/lambda-agent-sandboxes/) |
-
-The series is also on [AWS Builder Center](https://builder.aws.com/content/3Ngufson0sVfb0or29NzLxjn9mq/lambda-functions-vs-microvms-the-good-the-bad-and-the-trade-offs).
 
 **Stack:** AWS CDK (Go), AWS Lambda, Lambda MicroVMs, Amazon DynamoDB, AWS CodeBuild, GitHub Actions, Amazon Bedrock, Strands Agents
 
