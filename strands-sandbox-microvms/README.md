@@ -43,4 +43,4 @@ just destroy
 - System prompt: `images/agent/server.py`
 - Tool description: `images/agent/tools.py`
 
-Blog post: [MicroVMs as AI Agent Sandboxes: Strands Agents and Bedrock](https://danielcristho.site/blog/)
+Blog post: [MicroVMs as AI Agent Sandboxes: Strands Agents and Bedrock](https://danielcristho.site/blog/lambda-agent-sandboxes/)
