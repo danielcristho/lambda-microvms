@@ -19,7 +19,14 @@ Each directory is its own CDK app (Go) and its own blog post. The series is also
 | 2 | **[GitHub Actions Runners](./github-runner-microvms/)** | Runs GitHub Actions jobs on Lambda MicroVMs, one MicroVM per job, and compares a DIY runner, CodeBuild on Lambda MicroVM, and a GitHub-hosted runner | [MicroVMs as GitHub Actions Runners: DIY vs. CodeBuild](https://danielcristho.site/blog/lambda-microvms-as-github-actions/) |
 | 3 | **[Strands Agent Sandboxes](./strands-sandbox-microvms/)** | A Strands agent on Amazon Bedrock that runs its Python code in a Lambda MicroVM, one sandbox per chat with no internet access | [MicroVMs as AI Agent Sandboxes: Strands Agents and Bedrock](https://danielcristho.site/blog/lambda-agent-sandboxes/) |
 
-**Stack:** AWS CDK (Go), AWS Lambda, Lambda MicroVMs, Amazon DynamoDB, AWS CodeBuild, GitHub Actions, Amazon Bedrock, Strands Agents
+## Stack
+
+| Infrastructure | Services and tools |
+|---|---|
+| AWS CDK (Go) | Amazon DynamoDB |
+| AWS Lambda | Amazon Bedrock |
+| Lambda MicroVMs | GitHub Actions |
+| AWS CodeBuild | Strands Agents |
 
 ## Requirements
 
