@@ -14,3 +14,6 @@ web/config.py
 
 # Benchmark output
 bench/results/
+
+# Blog images
+assets/
