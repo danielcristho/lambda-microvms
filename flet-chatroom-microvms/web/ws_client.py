@@ -3,7 +3,6 @@
 import json
 import sys
 
-
 class ChatSocket:
     def __init__(self, on_open, on_message, on_close):
         self.on_open, self.on_message, self.on_close = on_open, on_message, on_close
@@ -12,7 +11,6 @@ class ChatSocket:
         self._closed = False
 
     def connect(self, endpoint, token, port=8080):
-        # Pasted values often carry spaces or line breaks, and one breaks the subprotocol.
         endpoint, token = "".join(endpoint.split()), "".join(token.split())
         if sys.platform != "emscripten":
             raise RuntimeError("Run the static build (just web). Only the browser WebSocket works here.")
@@ -20,7 +18,6 @@ class ChatSocket:
         from pyodide.ffi import create_proxy, to_js
 
         if endpoint.startswith("ws://"):
-            # Local server from `just local`, no MicroVM proxy and no token.
             self.ws = js.WebSocket.new(endpoint)
         else:
             host = endpoint.removeprefix("https://").removeprefix("wss://").rstrip("/")
