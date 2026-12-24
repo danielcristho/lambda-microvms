@@ -14,7 +14,7 @@ FROM public.ecr.aws/lambda/microvms:al2023-minimal as app
 
 COPY --from=builder /opt/python /opt/python
 COPY --from=builder /opt/venv /opt/venv
-COPY server.py room.py hooks.py storage.py auth.py /app/
+COPY server.py room.py hooks.py storage.py auth.py game.py /app/
 
 EXPOSE 8080 9000
 
