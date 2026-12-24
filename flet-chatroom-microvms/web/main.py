@@ -4,6 +4,7 @@ import flet as ft
 
 from components.auth_form import AuthForm
 from components.chat_message import Message
+from components.game_board import GameBoard
 from services import api, cognito
 from views.chat_view import ChatView
 from ws_client import ChatSocket
@@ -52,9 +53,11 @@ def main(page: ft.Page):
             elif kind == "system":
                 system(msg["text"])
             elif kind == "chat":
-                chat.add(Message(msg["user"], msg["text"]))
+                chat.add(Message(msg["user"], msg["text"], at=msg.get("at")))
             elif kind == "file":
-                chat.add_file(msg["user"], msg["name"], msg["size"], msg["url"])
+                chat.add_file(msg["user"], msg["name"], msg["size"], msg["url"], msg.get("at"))
+            elif kind == "game":
+                board.show(msg, chat.user)
             elif kind == "error":
                 system(msg["text"])
             elif kind == "upload_url" and msg["name"] in pending:
@@ -73,6 +76,7 @@ def main(page: ft.Page):
                 pending.pop(e.file_name, None)
 
         picker.on_upload = uploaded
+        board = GameBoard(on_action=lambda action, cell=None: state["socket"] and state["socket"].send(type="game", action=action, cell=cell))
         chat = ChatView(
             username,
             picker,
@@ -218,7 +222,7 @@ def main(page: ft.Page):
                 room_title,
                 ft.Row([status_text, invite_btn], spacing=10),
             ], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-            chat,
+            ft.Row([chat, board], expand=True, vertical_alignment=ft.CrossAxisAlignment.START),
         ], expand=True)
 
         page.vertical_alignment = ft.MainAxisAlignment.START
