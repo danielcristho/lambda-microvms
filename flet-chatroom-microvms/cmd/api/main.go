@@ -187,6 +187,7 @@ func listGroups(ctx context.Context, username string) ([]roomInfo, error) {
 	return rooms, nil
 }
 
+// createGroup creates a new group with the given name and owner, and returns the group ID and name. Store to dynamodb.
 func createGroup(ctx context.Context, owner, name string) (roomInfo, error) {
 	id := newGroupID()
 	now := time.Now().UTC().Format(time.RFC3339)
@@ -200,6 +201,7 @@ func createGroup(ctx context.Context, owner, name string) (roomInfo, error) {
 					"name":      &ddbtypes.AttributeValueMemberS{Value: name},
 					"owner":     &ddbtypes.AttributeValueMemberS{Value: owner},
 					"createdAt": &ddbtypes.AttributeValueMemberS{Value: now},
+					// "updatedAt": &ddbtypes.AttributeValueMemberS{Value: now},
 				},
 			}},
 			{Put: &ddbtypes.Put{
