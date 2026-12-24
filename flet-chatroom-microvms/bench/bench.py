@@ -1,10 +1,8 @@
-"""Times group creation, cold join, warm join, and resume join, the way the browser does them.
-
-  uv run --no-project --with websockets python bench/bench.py cold 5     # create groups, cold + warm joins
-  (suspend the group MicroVMs)
-  uv run --no-project --with websockets python bench/bench.py resume     # join the suspended groups
-
-Writes one JSON line per run to bench/results/<phase>-<time>.jsonl.
+"""
+Benchmarks script for the chatroom microvms.
+Creates a new user, creates N groups, joins each group twice (cold and warm), and measures the time taken for each operation.
+The results are saved to results/cold-*.jsonl and results/resume-*.jsonl.
+The state of the test user and groups is saved to results/state.jsoN.
 """
 
 import asyncio
