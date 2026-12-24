@@ -3,6 +3,8 @@
 The server decides every move, so a client can't play out of turn or overwrite a cell.
 """
 
+# Constants for the winning lines, and the board state.
+
 LINES = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6)]
 
 board = [""] * 9

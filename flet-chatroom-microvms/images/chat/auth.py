@@ -13,17 +13,16 @@ _keys = None
 
 
 def keys():
-    # Fetched on first join, after the snapshot. PyJWKClient caches the keys.
     global _keys
     if _keys is None:
-        _keys = jwt.PyJWKClient(f"{ISSUER}/.well-known/jwks.json")
+        _keys = jwt.PyJWKClient(f"{ISSUER}/.well-known/jwks.json") # cache the keys so we don't fetch them for every request
     return _keys
 
 
 def username(id_token):
     """Returns the username, or None when the token is not valid."""
     if not POOL:
-        return "local"  # ponytail: no pool when run with just local
+        return "local"
     try:
         key = keys().get_signing_key_from_jwt(id_token).key
         claims = jwt.decode(id_token, key, algorithms=["RS256"], audience=CLIENT, issuer=ISSUER)

@@ -64,6 +64,10 @@ async def on_message(ws, user, msg):
             await reply(ws, type="error", text=err)
         else:
             send_all(**game.state())
+    # elif kind == "join":
+    #     await reply(ws, type="error", text="Already joined")
+    # else:
+    #     await reply(ws, type="error", text=f"Unknown message type: {kind}")
 
 
 async def join(ws):
