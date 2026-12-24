@@ -11,3 +11,6 @@ web/dist/
 # Generated
 build/
 web/config.py
+
+# Benchmark output
+bench/results/
