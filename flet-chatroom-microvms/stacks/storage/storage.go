@@ -26,7 +26,7 @@ func New(scope constructs.Construct, id string, props *awscdk.StackProps) *Stack
 			MaxAge:         jsii.Number(3000),
 		}},
 		LifecycleRules: &[]*awss3.LifecycleRule{{
-			// Expiration: awscdk.Duration_Days(jsii.Number(1)),
+			// Expiration: awscdk.Duration_Days(jsii.Number(21)),
 			Expiration: awscdk.Duration_Days(jsii.Number(7)),
 		}},
 		RemovalPolicy:     awscdk.RemovalPolicy_DESTROY,

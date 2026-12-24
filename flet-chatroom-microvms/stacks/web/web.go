@@ -14,30 +14,23 @@ func New(scope constructs.Construct, id string, props *awscdk.StackProps) awscdk
 	stack := awscdk.NewStack(scope, &id, props)
 
 	app := awsamplify.NewCfnApp(stack, jsii.String("App"), &awsamplify.CfnAppProps{
-		Name: jsii.String("flet-chatroom-microvms"),
-
+		Name:     jsii.String("flet-chatroom-microvms"),
 		Platform: jsii.String("WEB"),
-
 		CustomRules: []interface{}{
 
 			&awsamplify.CfnApp_CustomRuleProperty{
 
 				Source: jsii.String("/<*>"),
-
 				Target: jsii.String("/index.html"),
-
 				Status: jsii.String("404-200"),
 			},
 		},
 	})
 
 	branch := awsamplify.NewCfnBranch(stack, jsii.String("Main"), &awsamplify.CfnBranchProps{
-		AppId: app.AttrAppId(),
-
-		BranchName: jsii.String("main"),
-
-		Stage: jsii.String("PRODUCTION"),
-
+		AppId:           app.AttrAppId(),
+		BranchName:      jsii.String("main"),
+		Stage:           jsii.String("PRODUCTION"),
 		EnableAutoBuild: jsii.Bool(false),
 	})
 
