@@ -72,7 +72,7 @@ func New(scope constructs.Construct, id string, props *Props) awscdk.Stack {
 	// API Gateway checks the Cognito ID token, the Lambda only reads the claims.
 	httpApi := awsapigatewayv2.NewHttpApi(stack, jsii.String("Http"), &awsapigatewayv2.HttpApiProps{
 		CorsPreflight: &awsapigatewayv2.CorsPreflightOptions{
-			AllowOrigins: jsii.Strings("*"),
+			AllowOrigins: jsii.Strings("*"), // Change this in production.
 			AllowHeaders: jsii.Strings("authorization", "content-type"),
 			AllowMethods: &[]awsapigatewayv2.CorsHttpMethod{
 				awsapigatewayv2.CorsHttpMethod_GET,
