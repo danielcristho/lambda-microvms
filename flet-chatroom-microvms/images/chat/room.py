@@ -20,8 +20,6 @@ import storage
 
 # websocket -> username
 members = {}
-# Last messages, kept in memory like the game, so they survive a suspend and resume.
-# ponytail: lost on terminate, write to DynamoDB if history must outlive the MicroVM
 history = deque(maxlen=50)
 
 def send_all(**msg):
