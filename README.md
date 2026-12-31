@@ -18,6 +18,7 @@ Each directory is its own CDK app (Go) and its own blog post. The series is also
 | 1 | **[Functions vs. MicroVMs](./functions-microvms-benchmarking/)** | Benchmarks Lambda Functions and Lambda MicroVMs in Go: cold start, warm latency, concurrency, DynamoDB, and idle behavior | [Lambda Functions vs. MicroVMs: The Good, the Bad, and the Trade-offs](https://danielcristho.site/blog/lambda-functions-microvms/) |
 | 2 | **[GitHub Actions Runners](./github-runner-microvms/)** | Runs GitHub Actions jobs on Lambda MicroVMs, one MicroVM per job, and compares a DIY runner, CodeBuild on Lambda MicroVM, and a GitHub-hosted runner | [MicroVMs as GitHub Actions Runners: DIY vs. CodeBuild](https://danielcristho.site/blog/lambda-microvms-as-github-actions/) |
 | 3 | **[Strands Agent Sandboxes](./strands-sandbox-microvms/)** | A Strands agent on Amazon Bedrock that runs its Python code in a Lambda MicroVM, one sandbox per chat with no internet access | [MicroVMs as AI Agent Sandboxes: Strands Agents and Bedrock](https://danielcristho.site/blog/lambda-agent-sandboxes/) |
+| 4 | **[Flet Chatroom](./flet-chatroom-microvms/)** | A chatroom with groups, file sharing, and a tic-tac-toe game. Each room runs in its own Lambda MicroVM over WebSockets, with a static Flet frontend on Amplify | [Chatroom and Games on Lambda MicroVMs](https://danielcristho.site/blog/lambda-chatroom-games/) |
 
 ## Stack
 
